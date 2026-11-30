@@ -23,6 +23,7 @@ import {
   listDshowAudio,
   parseSourceId,
   parseWindowGeometry,
+  ddagrabOutputIndex,
   primaryFirst,
   windowsScreens,
   type ScreenInfo,
@@ -292,7 +293,7 @@ async function resolveWindows(options: CaptureOptions, base: Omit<CapturePlan, "
   const geometry = screen ? { x: screen.x, y: screen.y, width: screen.width, height: screen.height } : null;
   return {
     plans: [
-      { plan: { ...base, video: { backend: "ddagrab", outputIndex: source.index }, audio }, label: "ddagrab" },
+      { plan: { ...base, video: { backend: "ddagrab", outputIndex: ddagrabOutputIndex(screens, source.index) }, audio }, label: "ddagrab" },
       { plan: { ...base, video: { backend: "gdigrab", rect: screen ?? undefined }, audio }, label: "gdigrab" },
     ],
     geometry,

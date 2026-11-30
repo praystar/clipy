@@ -12,6 +12,11 @@ import type { Rect } from "./ffmpegArgs.js";
 export interface ScreenInfo extends Rect {
   name: string;
   primary?: boolean;
+  /**
+   * Windows: the screen's position in Screen.AllScreens, before
+   * primaryFirst reorders the list. ddagrab's output_idx counts in this order.
+   */
+  osIndex?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -206,6 +211,7 @@ export function parseScreensLine(text: string): ScreenInfo[] {
           y: Number(s.y) || 0,
           width: Number(s.width) || 0,
           height: Number(s.height) || 0,
+          osIndex: i,
         }))
         .filter((s) => s.width > 0 && s.height > 0);
     } catch {
@@ -225,6 +231,15 @@ export async function windowsScreens(run: Runner = realRunner, env: NodeJS.Proce
 export function primaryFirst(screens: ScreenInfo[]): ScreenInfo[] {
   const i = screens.findIndex((s) => s.primary);
   return i > 0 ? [screens[i], ...screens.filter((_, j) => j !== i)] : screens;
+}
+
+/**
+ * ddagrab's output_idx for display:N. display:N is a position in the
+ * primaryFirst list; ddagrab counts screens in the order Windows enumerated
+ * them, so map back through the OS index (#333). Without one, N is used as is.
+ */
+export function ddagrabOutputIndex(screens: ScreenInfo[], position: number): number {
+  return screens[position]?.osIndex ?? position;
 }
 
 export async function listDshowAudio(run: Runner = realRunner, env: NodeJS.ProcessEnv = process.env): Promise<string[]> {

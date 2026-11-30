@@ -6,6 +6,7 @@ import type { Runner, RunResult } from "../src/proc.js";
 import { FAKE_FFMPEG } from "./fakeTools.js";
 import {
   avfoundationScreens,
+  ddagrabOutputIndex,
   listMicrophones,
   listSources,
   parseAvfoundationDevices,
@@ -141,9 +142,47 @@ describe("Windows parsers", () => {
       ["\\\\.\\DISPLAY2", -1920],
     ]);
     expect(parseScreensLine('S {"name":"","x":0,"y":0,"width":1366,"height":768,"primary":true}')).toEqual([
-      { name: "Display 1", primary: true, x: 0, y: 0, width: 1366, height: 768 },
+      { name: "Display 1", primary: true, x: 0, y: 0, width: 1366, height: 768, osIndex: 0 },
     ]);
     expect(parseScreensLine("S not json")).toEqual([]);
+  });
+
+  // Screen.AllScreens order is the order ddagrab's output_idx counts in;
+  // primaryFirst reorders the list, so display:N must map back (#333).
+  const mainSecond =
+    'S [{"name":"\\\\\\\\.\\\\DISPLAY2","x":-1920,"y":0,"width":1920,"height":1080,"primary":false},{"name":"\\\\\\\\.\\\\DISPLAY1","x":0,"y":0,"width":2560,"height":1440,"primary":true}]';
+
+  it("keeps the index Windows enumerated each screen at, through primaryFirst", () => {
+    const screens = primaryFirst(parseScreensLine(mainSecond));
+    expect(screens.map((s) => [s.name, s.osIndex])).toEqual([
+      ["\\\\.\\DISPLAY1", 1],
+      ["\\\\.\\DISPLAY2", 0],
+    ]);
+  });
+
+  it("counts the OS index before dropping zero-size screens", () => {
+    const screens = parseScreensLine(
+      'S [{"name":"A","x":0,"y":0,"width":0,"height":0,"primary":false},{"name":"B","x":0,"y":0,"width":1920,"height":1080,"primary":true}]',
+    );
+    expect(screens.map((s) => [s.name, s.osIndex])).toEqual([["B", 1]]);
+  });
+
+  it("maps display:N to ddagrab's output index when the main display is enumerated second", () => {
+    const screens = primaryFirst(parseScreensLine(mainSecond));
+    expect(ddagrabOutputIndex(screens, 0)).toBe(1);
+    expect(ddagrabOutputIndex(screens, 1)).toBe(0);
+  });
+
+  it("leaves display:N as is when the main display is enumerated first or the screens are unknown", () => {
+    const screens = primaryFirst(
+      parseScreensLine(
+        'S [{"name":"A","x":0,"y":0,"width":2560,"height":1440,"primary":true},{"name":"B","x":2560,"y":0,"width":1920,"height":1080,"primary":false}]',
+      ),
+    );
+    expect(ddagrabOutputIndex(screens, 0)).toBe(0);
+    expect(ddagrabOutputIndex(screens, 1)).toBe(1);
+    expect(ddagrabOutputIndex([], 0)).toBe(0);
+    expect(ddagrabOutputIndex([{ name: "X", x: 0, y: 0, width: 10, height: 10 }], 0)).toBe(0);
   });
 });
 
